@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Proje
 
-AjandaAI, .NET 8 üzerinde katmanlı mimari ile kurulmuş bir ajanda/takvim uygulamasıdır.
+AjandaAI, .NET 10 üzerinde katmanlı mimari ile kurulmuş bir ajanda/takvim uygulamasıdır.
 v1 (CRUD, sayfalama, log) ve v2 Authentication (JWT, sahiplik, admin) tamamlandı.
 Sıradaki iş web frontend'dir (`frontend/`). Nerede olduğumuz ve sıra: [docs/roadmap.md](docs/roadmap.md).
 
 ## Stack
 
-- Backend: .NET 8 (`net8.0`) — makinede kurulu SDK: 9.0.102. ASP.NET Core Web API + Swagger,
+- Backend: .NET 10 (`net10.0`, ADR 0026) — makinede kurulu SDK: 10.0.401. ASP.NET Core Web API + OpenAPI/Scalar (ADR 0027),
   EF Core + PostgreSQL, Serilog → MongoDB, xUnit.
 - Frontend (ADR 0021): TypeScript + React (Vite), Mantine, FullCalendar, TanStack Query. Node 20+.
 
@@ -18,6 +18,7 @@ Sıradaki iş web frontend'dir (`frontend/`). Nerede olduğumuz ve sıra: [docs/
 
 Backend ve frontend ayrı klasörlerdedir (ADR 0021 Karar 6). Komutlar repo kökünden çalışır;
 kökte `.sln` yoktur: `dotnet build backend`, `dotnet test backend` (bkz. docs/commands.md).
+Geliştirme ortamı tek komutla: `aspire run` (kökteki `aspire.config.json` AppHost'u gösterir).
 
 ```
 backend/
@@ -31,7 +32,9 @@ backend/
     AjandaAI.Tests/              xunit  -> Application, Domain (unit, sahte repository)
     AjandaAI.IntegrationTests/   xunit  -> Api (gerçek HTTP + PostgreSQL)
 frontend/                     React istemcisi (ADR 0021)
-docker/, docker-compose.yml   PostgreSQL + MongoDB (ortak altyapı)
+backend/src/AjandaAI.AppHost  Aspire: Postgres + Mongo + API + web'i tek komutla başlatır (ADR 0028)
+backend/src/AjandaAI.ServiceDefaults  OpenTelemetry + health; yalnızca Api referans eder
+docker/                       container init script'leri (Postgres, Mongo)
 docs/                         dokümantasyon ve ADR'ler
 ```
 

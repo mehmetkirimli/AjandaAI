@@ -55,3 +55,6 @@ cevap burada olmalıdır. Bir kuralı değiştirmeden önce ilgili ADR okunur.
 - [0023 - Admin ekranları ve kategori sıralaması](0023-admin-ekranlari-ve-kategori-sirasi.md)
 - [0024 - MCP sunucusu ve kişisel erişim anahtarı](0024-mcp-sunucusu-ve-kisisel-erisim-anahtari.md)
 - [0025 - Uygulama içi asistan (chatbot)](0025-uygulama-ici-asistan.md)
+- [0026 - .NET 8'den .NET 10'a geçiş](0026-net-10-gecisi.md)
+- [0027 - Yerleşik OpenAPI + Scalar (Swagger'ın yerine)](0027-openapi-ve-scalar.md)
+- [0028 - Geliştirme ortamı: Aspire (docker-compose'un yerine)](0028-aspire-gelistirme-ortami.md)

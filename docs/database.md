@@ -1,7 +1,9 @@
 # Database
 
 ## Veritabanı
-PostgreSQL. Docker Compose ile ayağa kaldırılır.
+PostgreSQL 16. Aspire AppHost ile container olarak ayağa kaldırılır (`aspire run`, ADR 0028); port 5434.
+Container kalıcıdır (Persistent): AppHost kapansa da çalışmaya devam eder.
+Her migration'dan sonra okuma rolü izinleri yenilenir: docs/commands.md "Okuma rolü izinleri".
 EF Core, Code First yaklaşımı.
 
 ## Enum Saklama

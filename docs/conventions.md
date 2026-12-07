@@ -133,7 +133,7 @@ Aşağıdaki dosyalara takım arkadaşları VARSAYILAN OLARAK dokunamaz:
 - AppDbContext.cs
 - DependencyInjection.cs (her katmandaki)
 - *.csproj
-- docker-compose.yml
+- AjandaAI.AppHost/ ve AjandaAI.ServiceDefaults/ (Aspire, ADR 0028)
 - Application/Common/ altındaki her şey (ApiResponse, ResultType, ICurrentUser, JwtOptions...)
 - Api/Filters/, Api/Middleware/, Api/Auth/
 

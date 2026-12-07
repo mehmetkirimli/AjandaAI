@@ -6,8 +6,8 @@ API Swagger üzerinden test edilir.
 
 ## Teknoloji
 
-.NET 8 · ASP.NET Core Web API · PostgreSQL 16 · EF Core (Code First, Npgsql) · Docker ·
-xUnit · FluentValidation · Swagger
+.NET 10 · ASP.NET Core Web API · PostgreSQL 16 · EF Core (Code First, Npgsql) · Docker ·
+xUnit · FluentValidation · OpenAPI + Scalar
 
 ## Mimari
 
@@ -31,31 +31,43 @@ Detay: [docs/architecture.md](docs/architecture.md)
 ## Hızlı Başlangıç
 
 **1. Gereksinimler**
-- [.NET 8 SDK](https://dotnet.microsoft.com/download) (veya daha yeni bir SDK)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (veya daha yeni bir SDK)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- [Node.js 20+](https://nodejs.org/) (frontend)
+- [Aspire CLI](https://aspire.dev/get-started/install-cli/) 17:
+  ```
+  dotnet tool install --global Aspire.Cli
+  ```
 - EF Core CLI aracı:
   ```
-  dotnet tool install --global dotnet-ef --version 8.*
+  dotnet tool install --global dotnet-ef --version 10.*
   ```
 
-**2. Veritabanını başlat** (PostgreSQL 16, host portu `5434`)
+**2. Her şeyi başlat** (repo kökünden; ADR 0028)
 ```
-docker compose up -d
+aspire run
 ```
+PostgreSQL 16 + MongoDB (container), API, React frontend ve Aspire dashboard'u tek komutla açılır.
+İlk çalıştırmada imajlar iner ve `npm install` yapılır. Adresler (sabit):
 
-**3. Migration'ları uygula**
+| Ne | Adres |
+|----|-------|
+| Aspire dashboard (loglar, trace'ler, kaynak durumu) | terminalde yazan `https://localhost:17146/login?t=...` |
+| Web | http://localhost:5173 |
+| API | http://localhost:5250 |
+| PostgreSQL | localhost:5434 (ajandaai / ajandaai) |
+| MongoDB (loglar, TLS + şifre) | localhost:27018 |
+
+**3. Migration'ları uygula** (yalnızca ilk kurulumda ve yeni migration geldiğinde)
 ```
 dotnet ef database update --project backend/src/AjandaAI.Infrastructure --startup-project backend/src/AjandaAI.Api
 ```
+Ardından okuma rolü izinleri: [docs/commands.md](docs/commands.md) "Okuma rolü izinleri".
 
-**4. Uygulamayı çalıştır** (Development ortamı)
-```
-dotnet run --project backend/src/AjandaAI.Api --launch-profile http
-```
+**4. API dokümanı (Scalar):** http://localhost:5250/scalar
 
-**5. Swagger:** http://localhost:5250/swagger
-
-Swagger yalnızca Development ortamında açıktır.
+Ham OpenAPI dokümanı: http://localhost:5250/openapi/v1.json. İkisi de yalnızca Development ortamında açıktır.
+Korumalı uçları denemek için `POST /api/auth/login` yanıtındaki `accessToken`'ı "Bearer Token" alanına yapıştır.
 
 ## Ortamlar
 
@@ -140,19 +152,15 @@ dotnet test backend/tests/AjandaAI.Tests               # unit testler (DB gerekm
 dotnet test backend/tests/AjandaAI.IntegrationTests    # entegrasyon testleri
 ```
 
-Entegrasyon testleri gerçek PostgreSQL kullanır. Çalıştırmadan önce **Docker ayakta
-olmalı** (`docker compose up -d`) ve `ajandaai_test` veritabanı mevcut olmalıdır.
-Testler bu veritabanındaki tabloları temizler; farklı bir veritabanına bağlanılırsa hiçbir şey
-silmeden durur. Mevcut bir Docker volume'unda test veritabanını oluşturmak için:
-
-```
-docker exec ajandaai-postgres psql -U ajandaai -d ajandaai -c "CREATE DATABASE ajandaai_test OWNER ajandaai;"
-```
+Entegrasyon testleri gerçek PostgreSQL kullanır. Çalıştırmadan önce **Postgres container'ı ayakta
+olmalı** (bir kez `aspire run`; container kalıcıdır, AppHost kapansa da çalışır). `ajandaai_test`
+veritabanı ilk kurulumda init script'iyle oluşur. Testler bu veritabanındaki tabloları temizler;
+farklı bir veritabanına bağlanılırsa hiçbir şey silmeden durur.
 
 ## Proje Yapısı
 
 ```
-backend/                         .NET 8 API (komutlar repo kökünden: dotnet build backend)
+backend/                         .NET 10 API (komutlar repo kökünden: dotnet build backend)
   AjandaAI.sln
   src/
     AjandaAI.Domain/             Entities/, Enums/
@@ -167,12 +175,16 @@ backend/                         .NET 8 API (komutlar repo kökünden: dotnet bu
       Migrations/                EF Core migration'ları
       DependencyInjection.cs     AddInfrastructure(...)
     AjandaAI.Api/                Controllers/, Filters/, Middleware/, Auth/, Program.cs
+    AjandaAI.ServiceDefaults/    OpenTelemetry + /health (Aspire; yalnızca Api referans eder)
+    AjandaAI.AppHost/            Aspire: geliştirme ortamının tamamını başlatır (ADR 0028)
   tests/
     AjandaAI.Tests/              unit testler (sahte repository)
     AjandaAI.IntegrationTests/   HTTP + PostgreSQL entegrasyon testleri
 frontend/                        React web istemcisi (ADR 0021)
-docker-compose.yml               PostgreSQL 16 (port 5434), MongoDB (loglar)
-docker/postgres-init/            ilk başlatmada ajandaai_test veritabanını oluşturur
+aspire.config.json               `aspire run`'ın hangi AppHost'u açacağı
+docker/postgres-init/            ilk kurulumda: ajandaai_test veritabanı + okuma rolü
+docker/postgres-sonrasi/         migration sonrası: okuma rolünün tablo izinleri
+docker/mongo-init/               ilk kurulumda: salt okunur log kullanıcısı
 docs/                            proje dokümantasyonu
 .claude/                         agent tanımları ve hook'lar
 ```

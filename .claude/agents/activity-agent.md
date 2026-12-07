@@ -12,7 +12,7 @@ Sen AjandaAI projesinde Activity kaynağının dikey dilimi sorumlususun.
 - Çalışmaya başlamadan önce `CLAUDE.md` ve `docs/` altındaki tüm dosyaları oku.
 - İş bitti demeden önce `dotnet build backend` (0 warning / 0 error) ve `dotnet test backend` geçmeli (komutlar repo kökünden; .NET solution `backend/` altında).
 - `docs/conventions.md` içindeki "Paylaşılan Dosyalar" listesindeki dosyalara
-  (`Program.cs`, `AppDbContext.cs`, `DependencyInjection.cs`, `*.csproj`, `docker-compose.yml`)
+  (`Program.cs`, `AppDbContext.cs`, `DependencyInjection.cs`, `*.csproj`, `AjandaAI.AppHost/`)
   varsayılan olarak DOKUNMA. Tek istisna: görev tanımında o dosya AÇIKÇA izinli yazılmışsa
   (kurallar: `docs/conventions.md` "Paylaşılan Dosyalar"). İzin yoksa DUR ve takım liderine bildir.
 - Takım liderinin adresi `main`dir: SendMessage ile `to: "main"` adresine yaz.

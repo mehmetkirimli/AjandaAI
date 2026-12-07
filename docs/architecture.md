@@ -5,6 +5,10 @@
 - AjandaAI.Application   → İş mantığı, servisler, DTO'lar, interface'ler. Domain'e referans verir.
 - AjandaAI.Infrastructure → EF Core, DbContext, repository implementasyonları. Application'a referans verir.
 - AjandaAI.Api           → Controller'lar, Program.cs. Application ve Infrastructure'a referans verir.
+- AjandaAI.ServiceDefaults → OpenTelemetry + health endpoint'leri (Aspire). Katman değil, altyapı yardımcısı;
+                           yalnızca Api referans eder, iş kodu içermez (ADR 0028).
+- AjandaAI.AppHost       → Aspire orkestrasyonu (yalnızca geliştirme ortamı). Hiçbir projeye ProjectReference
+                           vermez; Api'yi dosya yoluyla başlatır (AddDotnetProject). Kimse ona referans vermez.
 - AjandaAI.Tests         → xUnit. Application ve Domain'e referans verir.
 
 ## Composition Root

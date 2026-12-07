@@ -6,7 +6,7 @@ Kararlar: [ADR 0024](decisions/0024-mcp-sunucusu-ve-kisisel-erisim-anahtari.md).
 Profil sayfası → "Claude için anahtar oluştur" → bir ad ver (örn. "Laptop - Claude Code").
 Anahtar (`ajd_...`) **yalnızca bir kez** gösterilir; kopyala. Kaybedersen iptal edip yenisini üret.
 
-> Profil ekranı hazır olana kadar: Swagger'da `POST /api/auth/tokens` (normal girişle "Authorize") aynı işi yapar.
+> Profil ekranı hazır olana kadar: Scalar'da (`/scalar`) `POST /api/auth/tokens` (login'den alınan token "Bearer Token" alanında) aynı işi yapar.
 
 ## 2. Claude Code'a ekle
 Backend çalışırken (`dotnet run --project backend/src/AjandaAI.Api --launch-profile http`):
@@ -54,7 +54,7 @@ sunucular `cmd /c` ile sarılır. Hepsi ücretsiz, anahtar istemez. Gereken: Nod
 | `@cyanheads/openstreetmap-mcp-server` | Yer arama, adres ↔ konum (OpenStreetMap) | Topluluk (cyanheads, Apache-2.0) |
 
 ```
-claude mcp add mongodb-loglar --scope user --env MDB_MCP_CONNECTION_STRING=mongodb://localhost:27018/ajandaai_logs --env MDB_MCP_READ_ONLY=true -- cmd /c npx -y mongodb-mcp-server@3.2.2
+claude mcp add mongodb-loglar --scope user --env "MDB_MCP_CONNECTION_STRING=mongodb://ajandaai_okuma:ajandaai_okuma@localhost:27018/ajandaai_logs?authSource=admin&tls=true&tlsAllowInvalidCertificates=true" --env MDB_MCP_READ_ONLY=true -- cmd /c npx -y mongodb-mcp-server@3.2.2
 
 claude mcp add hafiza --scope user --env MEMORY_FILE_PATH=C:\Users\mehmet.kirimli\.ajandaai\hafiza.jsonl -- cmd /c npx -y @modelcontextprotocol/server-memory
 
@@ -75,8 +75,11 @@ Kontrol: `claude mcp list` → dördü de `Connected`. Önce `C:\Users\mehmet.ki
 (hafıza dosyası orada durur; npx önbelleğinde durursa güncellemede silinir).
 
 **Bilinçli sınırlar**
-- **Mongo:** veritabanında şifre yok; salt okunurluk MCP bayrağıyla (`MDB_MCP_READ_ONLY`) sağlanır. Canlıya
-  çıkışta Mongo'ya kimlik doğrulama + salt okunur kullanıcı gelir. Loglarda maskeli kişisel veri var (ADR 0016).
+- **Mongo (ADR 0028):** Aspire Mongo'yu şifreli ve TLS zorunlu kurar. MCP ayrı `ajandaai_okuma` kullanıcısıyla
+  bağlanır (`docker/mongo-init/01-okuma-kullanicisi.js`): yalnızca `ajandaai_logs`'u okur; yazma/silme
+  veritabanı tarafından reddedilir (`MDB_MCP_READ_ONLY` ikinci kilit). `tlsAllowInvalidCertificates`: sertifika
+  ASP.NET Core geliştirme sertifikası; Windows ona güvenir ama Node kendi sertifika listesini kullanır. Yalnızca
+  localhost için kabul edilebilir. Loglarda maskeli kişisel veri var (ADR 0016).
 - **Harita:** yer arama ve adres var, **yol süresi/rota YOK** (ücretsiz ve güvenilir rota sunucusu bulunamadı).
   OpenStreetMap kuralı: saniyede en fazla 1 istek, toplu sorgu yasak; normal sohbet kullanımında sorun değil.
 - **Hava ve harita topluluk yapımı:** harita sürümü sabit (`@0.7.1`); hava sunucusunun yayınlanmış sürümü yok,
@@ -113,6 +116,7 @@ claude mcp add context7 --scope user -- cmd /c npx -y @upstash/context7-mcp
 **Bilinçli sınırlar**
 - **Postgres:** uygulamanın kullanıcısı (`ajandaai`) VERİLMEZ. Ayrı `ajandaai_okuma` rolü
   (`docker/postgres-init/02-okuma-kullanicisi.sql`): yalnızca SELECT; token tabloları ve `users.password_hash`
-  okunamaz. Yeni tablolar otomatik okunabilir olur (default privileges). Şifre yerel geliştirme içindir.
+  okunamaz. Yeni tablolar otomatik okunabilir olur (default privileges); gizli tablo kısıtları migration
+  sonrası `docker/postgres-sonrasi/okuma-tablo-yetkileri.sql` ile verilir (docs/commands.md). Şifre yerel geliştirme içindir.
 - **Playwright:** ilk açılışta tarayıcı indirir (birkaç yüz MB); `ENOENT` çıkarsa yukarıdaki npx önbellek çözümü.
 - **Context7:** anahtarsız kullanımda istek sınırı var; normal kullanımda yeter.

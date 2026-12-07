@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "backend/src/AjandaAI.AppHost/AjandaAI.AppHost.csproj"
+  }
+}

@@ -16,8 +16,8 @@ dotnet test backend/tests/AjandaAI.IntegrationTests    → sadece entegrasyon te
 dotnet test backend --filter "FullyQualifiedName~Activity"  → sadece Activity testleri
 
 ### Entegrasyon testleri
-ÖN KOŞUL: Docker ayakta olmalı (docker compose up -d) ve ajandaai_test
-veritabanı mevcut olmalı (bkz. "Test veritabanı"). Postgres kapalıysa
+ÖN KOŞUL: ajandaai-postgres container'ı ayakta olmalı (bir kez `aspire run`; container kalıcıdır)
+ve ajandaai_test veritabanı mevcut olmalı (bkz. "Test veritabanı"). Postgres kapalıysa
 entegrasyon testlerinin hepsi bağlantı hatasıyla kırılır; unit testler etkilenmez.
 
 - API, WebApplicationFactory<Program> ile bellekte "Test" ortamında açılır → ajandaai_test.
@@ -29,9 +29,22 @@ entegrasyon testlerinin hepsi bağlantı hatasıyla kırılır; unit testler etk
 - MigrationTests geçici bir ajandaai_migration_{guid} veritabanı açıp tüm
   migration'ları baştan uygular ve test sonunda siler.
 
-## Çalıştırma
+## Çalıştırma (Aspire, ADR 0028)
+aspire run                            → Postgres + Mongo + API + web + dashboard (Ctrl+C ile durur)
+aspire run --detach                   → arka planda başlatır, terminali bırakır
+aspire stop                           → AppHost'u durdurur (Postgres/Mongo container'ları KALIR: Persistent)
+aspire ps                             → çalışan AppHost'lar ve dashboard adresi
+aspire describe                       → kaynakların durumu, sağlığı, adresleri
+aspire logs api                       → bir kaynağın logları (api, web, postgres, mongo)
+aspire wait web                       → kaynak sağlıklı olana kadar bekler
+aspire resource api rebuild           → yalnızca API'yi yeniden derleyip başlatır (diğerleri çalışır)
+
+Adresler sabittir: web 5173, API 5250, Postgres 5434, Mongo 27018 (gerekçe: AppHost.cs başı).
+Scalar (API dokümanı): http://localhost:5250/scalar — ham doküman: /openapi/v1.json (ADR 0027)
+
+Aspire'sız (yalnızca API): Postgres/Mongo container'ları ayaktayken
 dotnet run --project backend/src/AjandaAI.Api --launch-profile http
-Swagger: http://localhost:5250/swagger
+→ bağlantılar appsettings.Development.json'dan gelir (Aspire ile aynı değerler).
 
 ## Ortam Yönetimi
 
@@ -82,13 +95,21 @@ Gerçek değerler dosyaya değil, sunucuda environment variable olarak verilmeli
 ajandaai_test, ajandaai ile aynı Postgres sunucusundadır.
 docker/postgres-init/01-create-test-db.sql yalnızca BOŞ volume ile ilk
 başlatmada çalışır. Mevcut volume'da elle oluşturmak için:
-  docker exec ajandaai-postgres psql -U ajandaai -d ajandaai -c "CREATE DATABASE ajandaai_test OWNER ajandaai;"
+  docker exec -e PGPASSWORD=ajandaai ajandaai-postgres psql -U ajandaai -d ajandaai -c "CREATE DATABASE ajandaai_test OWNER ajandaai;"
 
-## Docker / PostgreSQL
-docker compose up -d                  → Postgres'i ayağa kaldırır
-docker compose down                   → durdurur
-docker compose down -v                → durdurur ve VERİYİ SİLER (dikkat)
-docker compose logs -f postgres       → log takibi
+## Container'lar (Aspire yönetir, ADR 0028)
+Container adları sabit: ajandaai-postgres, ajandaai-mongo. Volume'ler: ajandaai-aspire-pgdata, ajandaai-aspire-mongodata.
+Aspire'ın container'ı soket bağlantısında da şifre ister → psql için -e PGPASSWORD=ajandaai.
+docker exec -e PGPASSWORD=ajandaai ajandaai-postgres psql -U ajandaai -d ajandaai   → psql
+docker exec ajandaai-mongo mongosh --tls --tlsAllowInvalidCertificates -u ajandaai -p ajandaai --authenticationDatabase admin ajandaai_logs
+                                                                                    → mongosh (Mongo TLS zorunlu)
+Sıfırdan kurulum (VERİYİ SİLER): aspire stop; docker rm -f ajandaai-postgres ajandaai-mongo;
+  docker volume rm ajandaai-aspire-pgdata ajandaai-aspire-mongodata; aspire run → migration + okuma izinleri.
+
+### Okuma rolü izinleri
+Her `database update`'ten sonra (ve sıfırdan kurulumda) çalıştırılır; tekrar çalıştırmak güvenlidir:
+  Get-Content -Raw docker/postgres-sonrasi/okuma-tablo-yetkileri.sql | docker exec -i -e PGPASSWORD=ajandaai ajandaai-postgres psql -U ajandaai -d ajandaai -v ON_ERROR_STOP=1
+Gerekçe: init script'i boş veritabanında çalışır, tablolar o anda yoktur (ADR 0028).
 
 ## Migration — SADECE db-agent
 dotnet ef migrations add {Ad} --project backend/src/AjandaAI.Infrastructure --startup-project backend/src/AjandaAI.Api
@@ -119,4 +140,7 @@ Kalıcı çözüm: bu klasörü kullanıcı PATH'ine ekleyin.
 
 Build almadan önce çalışan AjandaAI.Api process'ini kapatın.
 Çalışan uygulama bin/ altındaki DLL'leri kilitler ve
-build "dosya kopyalanamadı" hatası verir.
+build "dosya kopyalanamadı" hatası verir. Aspire altında: `aspire resource api stop`,
+build, `aspire resource api start` (veya tek adımda `aspire resource api rebuild`).
+AppHost kodu (AppHost.cs) değiştiyse `dotnet build backend` çalışan AppHost.exe'yi de kopyalayamaz (MSB3027):
+önce `aspire stop`, sonra build. AppHost değişmediyse çalışırken build sorunsuzdur (dosyaya dokunulmaz).

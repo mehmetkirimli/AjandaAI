@@ -1,5 +1,14 @@
 /* Asistan paneli (ADR 0025 §5, taslak: docs/design/eskiz/Eskiz-Asistan.dc.html). */
 
+/* Turuncu kimlik. --asst-on-accent / --asst-accent = 4.79:1 (WCAG AA). */
+:root {
+  --asst-accent: #a85a28;
+  --asst-accent-hover: #934d20;
+  --asst-on-accent: #fff8f0;
+  --asst-paper: #fbf4ec;
+  --asst-line: rgba(168, 90, 40, 0.1);
+}
+
 .assistant-opener {
   position: fixed;
   left: 248px;
@@ -9,7 +18,8 @@
   padding: 0 16px;
   border: var(--pen);
   border-radius: 22px;
-  background: var(--paper);
+  border-color: var(--asst-accent);
+  background: var(--asst-paper);
   box-shadow: var(--sketch-shadow);
   display: flex;
   align-items: center;
@@ -19,6 +29,9 @@
   color: var(--graphite);
   cursor: pointer;
 }
+.assistant-opener svg {
+  color: var(--asst-accent);
+}
 .assistant-opener[data-mobile='true'] {
   left: 16px;
   bottom: calc(88px + env(safe-area-inset-bottom, 0px));
@@ -26,14 +39,10 @@
 
 .assistant-panel {
   position: fixed;
-  top: 18px;
-  right: 18px;
-  bottom: 18px;
-  width: 420px;
-  max-width: calc(100vw - 36px);
   z-index: 180;
   box-sizing: border-box;
-  background: var(--paper);
+  overflow: hidden;
+  background: var(--asst-paper);
   border: var(--pen);
   border-radius: 4px 8px 5px 7px;
   box-shadow: var(--sketch-shadow-lg);
@@ -56,7 +65,47 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border-bottom: 1.2px dashed var(--dash);
+  background: var(--asst-accent);
+  color: var(--asst-on-accent);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.assistant-header[data-dragging='true'] {
+  cursor: grabbing;
+}
+.assistant-panel[data-mobile='true'] .assistant-header {
+  cursor: default;
+}
+.assistant-header .assistant-subtitle {
+  color: var(--asst-on-accent);
+}
+.assistant-header .assistant-icon-btn {
+  border-color: var(--asst-on-accent);
+  color: var(--asst-on-accent);
+}
+.assistant-header .assistant-icon-btn:hover {
+  background: var(--asst-accent-hover);
+}
+.assistant-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    var(--asst-accent) 50%,
+    var(--asst-accent) 58%,
+    transparent 58%,
+    transparent 70%,
+    var(--asst-accent) 70%,
+    var(--asst-accent) 78%,
+    transparent 78%
+  );
 }
 .assistant-panel[data-mobile='true'] .assistant-header {
   padding-top: calc(14px + env(safe-area-inset-top, 0px));
@@ -104,16 +153,16 @@
     to bottom,
     transparent 0,
     transparent 27px,
-    rgba(60, 60, 58, 0.07) 27px,
-    rgba(60, 60, 58, 0.07) 28px
+    var(--asst-line) 27px,
+    var(--asst-line) 28px
   );
   background-attachment: local;
 }
 .assistant-user {
   align-self: flex-end;
   max-width: 78%;
-  background: var(--graphite);
-  color: #f5f4f0;
+  background: var(--asst-accent);
+  color: var(--asst-on-accent);
   padding: 10px 13px;
   border-radius: 10px 10px 2px 10px;
   font-size: 14px;
@@ -163,7 +212,7 @@
   gap: 5px;
   height: 26px;
   padding: 0 9px;
-  border: 1.2px dashed var(--faint);
+  border: 1.2px dashed var(--asst-accent);
   border-radius: 13px;
   font-size: 12px;
   color: var(--graphite-2);
@@ -231,8 +280,8 @@
 .assistant-btn-primary {
   flex: 1;
   border: 0;
-  background: var(--graphite);
-  color: #f5f4f0;
+  background: var(--asst-accent);
+  color: var(--asst-on-accent);
   font-weight: 600;
 }
 .assistant-btn {
@@ -315,8 +364,8 @@
   flex-shrink: 0;
   border: 0;
   border-radius: 6px;
-  background: var(--graphite);
-  color: #f5f4f0;
+  background: var(--asst-accent);
+  color: var(--asst-on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -340,4 +389,21 @@
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+.assistant-btn-primary:hover:not(:disabled),
+.assistant-send:hover:not(:disabled) {
+  background: var(--asst-accent-hover);
+}
+
+/* Cevap altı bilgi satırı: araç sayısı · süre (yalnızca istemci). */
+.assistant-meta {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.assistant-badge-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
 }
