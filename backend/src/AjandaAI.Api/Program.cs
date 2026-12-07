@@ -15,8 +15,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using AjandaAI.Infrastructure;
+using AjandaAI.ServiceDefaults;
+using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Events;
 
@@ -26,10 +28,19 @@ var builder = WebApplication.CreateBuilder(args);
 // burada sink/seviye hardcode edilmez. Elasticsearch gibi bir sink'e geçiş yalnızca
 // config değişikliği (appsettings + paket referansı) gerektirir.
 // Destructuring policy, {@Nesne} loglarındaki kişisel verileri maskeleyen güvenlik ağıdır.
+// writeToProviders: Serilog olayları ILoggerProvider'lara da gider; Aspire ile çalışırken OpenTelemetry
+// provider'ı (ServiceDefaults) bunları dashboard'a taşır. Mongo ve konsol sink'leri aynen çalışır (ADR 0028).
+// Health yoklamaları hiç loglanmaz: Aspire /health'i birkaç saniyede bir çağırır; ASP.NET Core'un her istek için
+// yazdığı 3-4 satır Mongo'yu doldururdu (ilk denemede 18 logun 16'sı buydu).
 builder.Host.UseSerilog((context, services, configuration) => configuration
     .ReadFrom.Configuration(context.Configuration)
     .ReadFrom.Services(services)
-    .Destructure.With<SensitiveDataDestructuringPolicy>());
+    .Destructure.With<SensitiveDataDestructuringPolicy>()
+    .Filter.ByExcluding(IsHealthProbe),
+    writeToProviders: true);
+
+// Aspire servis varsayılanları: OpenTelemetry + health check'ler (ADR 0028).
+builder.AddServiceDefaults();
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -186,22 +197,28 @@ builder.Services.AddControllers(options =>
                     .ToList();
             return new BadRequestObjectResult(ApiResponse<object>.Fail("Doğrulama hatası.", errors));
         });
-builder.Services.AddEndpointsApiExplorer();
-// Swagger'da "Authorize" butonu: login'den alınan access token yapıştırılıp korumalı uçlar denenir.
-builder.Services.AddSwaggerGen(options =>
+// OpenAPI dokümanını .NET'in yerleşik üreticisi oluşturur, Scalar gösterir (ADR 0027).
+// Bearer şeması: Scalar'da login'den alınan access token girilip korumalı uçlar denenir.
+builder.Services.AddOpenApi(options =>
 {
-    var bearer = new OpenApiSecurityScheme
+    options.AddDocumentTransformer((document, _, _) =>
     {
-        Name = "Authorization",
-        Type = SecuritySchemeType.Http,
-        Scheme = "bearer",
-        BearerFormat = "JWT",
-        In = ParameterLocation.Header,
-        Description = "POST /api/auth/login yanıtındaki accessToken (başına 'Bearer' yazmadan).",
-        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
-    };
-    options.AddSecurityDefinition("Bearer", bearer);
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = Array.Empty<string>() });
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "POST /api/auth/login yanıtındaki accessToken (başına 'Bearer' yazmadan)."
+        };
+        document.Security ??= [];
+        document.Security.Add(new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+        });
+        return Task.CompletedTask;
+    });
 });
 
 var app = builder.Build();
@@ -215,7 +232,7 @@ app.Logger.LogInformation("Ortam: {EnvironmentName}, Veritabanı: {DatabaseName}
     app.Environment.EnvironmentName, dbName);
 
 // HTTP request logging: method, path, status code, süre (ms) Serilog tarafından otomatik
-// eklenir; ClientIp ve RequestId EnrichDiagnosticContext ile eklenir. /health ve /swagger
+// eklenir; ClientIp ve RequestId EnrichDiagnosticContext ile eklenir. /health, /alive, /openapi ve /scalar
 // istekleri GetLevel ile Verbose'a düşürülüp gürültü azaltılır (MinimumLevel altında kalır).
 app.UseSerilogRequestLogging(options =>
 {
@@ -227,7 +244,9 @@ app.UseSerilogRequestLogging(options =>
         }
 
         var path = httpContext.Request.Path;
-        return path.StartsWithSegments("/health") || path.StartsWithSegments("/swagger")
+        return path.StartsWithSegments(Extensions.HealthEndpointPath)
+               || path.StartsWithSegments(Extensions.AlivenessEndpointPath)
+               || path.StartsWithSegments("/openapi") || path.StartsWithSegments("/scalar")
             ? LogEventLevel.Verbose
             : LogEventLevel.Information;
     };
@@ -241,10 +260,18 @@ app.UseSerilogRequestLogging(options =>
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
+// Doküman ve arayüz yalnızca Development'ta. FallbackPolicy her endpoint'e giriş şartı koyduğu için
+// AllowAnonymous gerekir; korumalı uçlar yine token ister.
 if (app.Environment.IsDevelopment())
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    app.MapOpenApi().AllowAnonymous();
+    // Dışarıya veri gönderen/reklam gösteren varsayılanlar kapalı: localhost'taki "Deploy on Scalar"
+    // penceresi (Developer Tools), istek telemetrisi ve dokümanı dış servise yollayan AI sohbeti.
+    app.MapScalarApiReference(options => options
+            .HideDeveloperTools()
+            .DisableTelemetry()
+            .DisableAgent())
+        .AllowAnonymous();
 }
 
 // Development'ta https'e yönlendirme YAPILMAZ: web istemcisi (http://localhost:5173) API'yi http'den çağırır;
@@ -261,6 +288,8 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapControllers();
+// /health ve /alive (yalnızca Development; Aspire API'nin hazır olduğunu buradan anlar).
+app.MapDefaultEndpoints();
 app.MapMcp(McpEndpoint.Path)
     .RequireAuthorization(McpEndpoint.AuthorizationPolicy)
     .RequireRateLimiting(McpEndpoint.RateLimitPolicy);
@@ -276,6 +305,13 @@ static string ToFieldMessage(string key, IEnumerable<string> parameterNames)
         ? "Geçersiz istek gövdesi."
         : $"{field} alanı geçersiz.";
 }
+
+// /health ve /alive isteklerine ait log olayı mı? (RequestPath, ASP.NET Core'un istek scope'undan gelir.)
+static bool IsHealthProbe(LogEvent logEvent) =>
+    logEvent.Properties.TryGetValue("RequestPath", out var value)
+    && value is ScalarValue { Value: string path }
+    && (path.StartsWith(Extensions.HealthEndpointPath, StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(Extensions.AlivenessEndpointPath, StringComparison.OrdinalIgnoreCase));
 
 // WebApplicationFactory<Program> için top-level Program sınıfını test projelerine açar.
 public partial class Program { }
