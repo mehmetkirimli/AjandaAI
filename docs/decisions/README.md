@@ -58,3 +58,4 @@ cevap burada olmalıdır. Bir kuralı değiştirmeden önce ilgili ADR okunur.
 - [0026 - .NET 8'den .NET 10'a geçiş](0026-net-10-gecisi.md)
 - [0027 - Yerleşik OpenAPI + Scalar (Swagger'ın yerine)](0027-openapi-ve-scalar.md)
 - [0028 - Geliştirme ortamı: Aspire (docker-compose'un yerine)](0028-aspire-gelistirme-ortami.md)
+- [0029 - Aktivite değiştiğinde hatırlatmaların senkronu](0029-aktivite-hatirlatma-senkronu.md)

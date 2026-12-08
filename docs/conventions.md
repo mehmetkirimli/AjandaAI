@@ -100,12 +100,18 @@ Otomatik pipeline KULLANILMAZ (AddFluentValidationAutoValidation yok).
 Servis validator'ı constructor'dan IValidator<XCreateDto> olarak alır ve
 ValidateAsync ile kendisi çağırır.
 
-Hata durumunda ApiResponse<T>.Fail(message, errors) döner, exception FIRLATILMAZ.
-errors, ValidationResult.Errors içindeki ErrorMessage değerlerinin listesidir:
+Hata durumunda ApiResponse<T>.ValidationFailed(errors) döner (400, "Doğrulama hatası."),
+exception FIRLATILMAZ. "Doğrulama hatası." metnini elle YAZMA; yalnızca ApiResponse'ta durur.
+errors, result.ErrorMessages() ile alınır (Application/Common/ValidationResultExtensions.cs):
   var result = await _validator.ValidateAsync(dto, cancellationToken);
   if (!result.IsValid)
-      return ApiResponse<T>.Fail("Doğrulama hatası.",
-          result.Errors.Select(e => e.ErrorMessage).ToList());
+  {
+      var errors = result.ErrorMessages();
+      _logger.LogWarning("X oluşturma doğrulama hatası {XId} {@Errors}", id, errors);
+      return ApiResponse<T>.ValidationFailed(errors);
+  }
+Tek mesajlı iş kuralı hatası: ApiResponse<T>.ValidationFailed(Kural.Message).
+Log satırı serviste kalır: her çağrı kendi bağlam alanlarını (Id, maskeli e-posta...) taşır.
 
 Validator kaydı kaynağın kendi Module.cs dosyasında yapılır:
   services.AddScoped<IValidator<XCreateDto>, XCreateDtoValidator>();

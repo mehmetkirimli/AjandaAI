@@ -1,7 +1,7 @@
 # quality-gate.ps1 için aktif aşamanın zorunlu senaryoları (bkz. docs/auth-test-senaryolari.md).
 # Takım lideri her aşamada günceller. Satır başına bir kimlik; # sonrası yorumdur.
 # Liste aşamalar ilerledikçe BİRİKİR: önceki aşamaların kimlikleri kalır (testleri silinmesin).
-# Aktif aşama: v2.4a - uygulama içi asistan (ADR 0025). Tamamlananlar: v2.3 (MCP, PAST), 2b, MCP adım 2, F4, F3b, P2 (+ AUTH-49, P3), P4, P5, P6, P7
+# Aktif aşama: review düzeltmeleri - aktivite–hatırlatma senkronu (ADR 0029). Tamamlananlar: v2.4a, v2.3 (MCP, PAST), 2b, MCP adım 2, F4, F3b, P2 (+ AUTH-49, P3), P4, P5, P6, P7
 
 # v2.3 adım 3 - /mcp ucu ve araçlar (docs/mcp-test-senaryolari.md)
 MCP-10
@@ -181,3 +181,21 @@ ASSIST-60
 ASSIST-61
 ASSIST-62
 ASSIST-63
+# ADR 0029 - aktivite–hatırlatma senkronu (docs/hatirlatma-senkron-test-senaryolari.md)
+REMSYNC-01
+REMSYNC-02
+REMSYNC-03
+REMSYNC-04
+REMSYNC-05
+REMSYNC-06
+REMSYNC-07
+REMSYNC-10
+REMSYNC-11
+REMSYNC-12
+REMSYNC-13
+REMSYNC-14
+REMSYNC-15
+REMSYNC-16
+REMSYNC-17
+# ADR 0006 - pasif aktivite güncellenemez
+SOFTDEL-01

@@ -13,6 +13,8 @@ Silme işleminin nasıl yapılacağına karar verilmesi gerekti.
 - Soft delete edilen entity'ye FK veren validator'lar `ExistsAsync` değil `IsActiveAsync`
   kullanır; pasif kayda yeni bağlantı kurulamaz.
 - DELETE başarılı olduğunda (soft/hard) `Ok` döner.
+- Pasif (soft delete edilmiş) aktivite güncellenemez: `PUT` "yok" ile aynı 404'ü döner (SOFTDEL-01,
+  2026-12-08 review'u; önceden pasif aktivite güncellenebiliyordu). Okuma (`GET /{id}`) ve tekrar `DELETE` (200) değişmedi.
 
 (docs/conventions.md "Silme Politikası")
 

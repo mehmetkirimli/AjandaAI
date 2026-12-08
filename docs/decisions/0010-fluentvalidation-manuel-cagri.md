@@ -9,7 +9,10 @@ DTO girdilerinin ve ilişkisel referansların (CategoryId, UserId, ActivityId) d
 - Doğrulama FluentValidation ile yapılır; validator'lar `Application/{Kaynak}/Validators/` altındadır.
 - Otomatik pipeline kullanılmaz (`AddFluentValidationAutoValidation` yok). Servis
   `IValidator<T>`'yi constructor'dan alır ve `ValidateAsync`'i kendisi çağırır.
-- Hata durumunda `ApiResponse<T>.Fail("Doğrulama hatası.", errors)` döner; exception fırlatılmaz.
+- Hata durumunda `ApiResponse<T>.ValidationFailed(errors)` döner (400, "Doğrulama hatası."); exception fırlatılmaz.
+  Hata listesi `result.ErrorMessages()` ile alınır. (2026-12-08 güncellemesi: önceden her serviste
+  `Fail("Doğrulama hatası.", result.Errors.Select(e => e.ErrorMessage).ToList())` elle yazılıyordu; 21 kopya
+  Rule of Three eşiğini aştığı için helper'a çıkarıldı. Validator çağrısı yine elle yapılır, karar değişmedi.)
 - Validator kaydı kaynağın kendi Module.cs'inde yapılır.
 - İlişkisel doğrulama validator'da `MustAsync` ile yapılır; serviste tekrar kontrol edilmez.
 
