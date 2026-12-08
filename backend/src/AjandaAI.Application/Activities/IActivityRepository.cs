@@ -1,7 +1,7 @@
 // Activity kayıtlarına okuma ve yazma erişim sözleşmesidir.
 // Implementasyonu Infrastructure/Repositories/ActivityRepository.cs içindedir.
-// Yazma metodları değişiklikleri kendi içinde kalıcı hale getirir (SaveChanges).
-// Silme metodu yoktur: aktivite pasife alınır (IsActive = false, UpdateAsync ile).
+// Yazma metodları değişiklikleri kendi içinde kalıcı hale getirir (SaveChanges / transaction).
+// Silme metodu yoktur: aktivite pasife alınır; pasife alma ve Start değişimi gönderilmemiş hatırlatmaları aynı işlemde senkronlar (ADR 0029).
 
 using AjandaAI.Application.Activities.Dtos;
 using AjandaAI.Application.Common;
@@ -22,7 +22,18 @@ public interface IActivityRepository
 
     Task AddAsync(Activity activity, CancellationToken cancellationToken = default);
 
-    Task UpdateAsync(Activity activity, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Aktiviteyi kaydeder. startShift sıfır değilse gönderilmemiş hatırlatmalar o kadar kaydırılır, kaydırma
+    /// sonrası RemindAt &lt;= now olanlar silinir; hepsi tek SaveChanges / tek transaction (ADR 0029 Karar 2–3).
+    /// startShift sıfırsa hatırlatmalara dokunulmaz.
+    /// </summary>
+    Task UpdateAsync(Activity activity, TimeSpan startShift, DateTimeOffset now, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Sahiplik koşullu (WHERE id AND user_id): aktif aktiviteyi pasife alır ve gönderilmemiş hatırlatmalarını
+    /// aynı transaction'da hard delete eder (ADR 0029 Karar 1). Aktivite zaten pasifse hiçbir şey değişmez.
+    /// </summary>
+    Task DeactivateAsync(int id, int userId, DateTimeOffset now, CancellationToken cancellationToken = default);
 
     /// <summary>Seriyi ve oluşumlarını (varsa hatırlatmalarıyla) tek SaveChanges / tek transaction ile kaydeder (ADR 0022).</summary>
     Task AddSeriesAsync(ActivitySeries series, IReadOnlyList<Activity> activities, CancellationToken cancellationToken = default);
@@ -33,6 +44,9 @@ public interface IActivityRepository
     /// <summary>Seri var mı (sahibi önemsiz). Yalnızca yetkisiz erişim logu için.</summary>
     Task<bool> SeriesExistsAsync(int seriesId, CancellationToken cancellationToken = default);
 
-    /// <summary>Serinin Start >= fromUtc olan aktif oluşumlarını pasife alır; etkilenen sayıyı döner.</summary>
+    /// <summary>
+    /// Serinin Start >= fromUtc olan aktif oluşumlarını pasife alır; etkilenen sayıyı döner.
+    /// O oluşumların gönderilmemiş hatırlatmaları aynı transaction'da silinir (ADR 0029 Karar 1).
+    /// </summary>
     Task<int> DeactivateSeriesFromAsync(int seriesId, int userId, DateTimeOffset fromUtc, DateTimeOffset now, CancellationToken cancellationToken = default);
 }

@@ -50,7 +50,7 @@ public class AgendaService
         if (query.WindowEnd <= query.WindowStart)
             errors.Add("Gün içi pencerenin bitişi başlangıcından sonra olmalıdır.");
         if (errors.Count > 0)
-            return ApiResponse<List<FreeSlotDto>>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<List<FreeSlotDto>>.ValidationFailed(errors);
 
         var zone = await GetZoneAsync(cancellationToken);
         // Önceki günden taşan (gece yarısını aşan) aktiviteler de görülsün diye bir gün geriden başlanır.

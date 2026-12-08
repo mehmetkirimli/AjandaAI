@@ -1,5 +1,7 @@
 // IActivityRepository'nin EF Core implementasyonudur.
 // Salt-okunur sorgular AsNoTracking ile çalışır; yazma metodları SaveChanges çağırır.
+// Pasife alma ExecuteDelete/ExecuteUpdate'i açık transaction'da çalıştırır: gönderilmemiş hatırlatmalar
+// aynı işlemde silinir; Start değişimi onları aynı SaveChanges'ta kaydırır (ADR 0029). Saat okunmaz, "now" parametredir.
 
 using AjandaAI.Application.Activities;
 using AjandaAI.Application.Activities.Dtos;
@@ -57,7 +59,7 @@ public class ActivityRepository : IActivityRepository
         await _context.SaveChangesAsync(cancellationToken);
     }
 
-    public async Task UpdateAsync(Activity activity, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(Activity activity, TimeSpan startShift, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
         _context.Activities.Update(activity);
         // Detay için Include edilen seri güncellenmez; Update grafiği onu Modified işaretlemesin.
@@ -65,7 +67,43 @@ public class ActivityRepository : IActivityRepository
         {
             _context.Entry(activity.Series).State = EntityState.Unchanged;
         }
+
+        // ADR 0029 Karar 2: hatırlatmalar aktivite izlemeye alındıktan SONRA, izlenerek yüklenir; böylece
+        // Update grafiğinden geçmezler, Unchanged başlar ve yalnızca burada değişenler Modified/Deleted olur.
+        // Gönderilmişlere dokunulmaz. Aktivite yazımıyla aynı SaveChanges'tadır (tek transaction, Karar 3).
+        if (startShift != TimeSpan.Zero)
+        {
+            var pending = await _context.Reminders
+                .Where(r => r.ActivityId == activity.Id && !r.IsSent)
+                .ToListAsync(cancellationToken);
+            foreach (var reminder in pending)
+            {
+                reminder.RemindAt += startShift;
+                // Seri oluşturmadaki "remindAt > now" ölçütünün tersi: geçmişe düşen hatırlatma silinir (ADR 0022).
+                if (reminder.RemindAt <= now)
+                {
+                    _context.Reminders.Remove(reminder);
+                }
+            }
+        }
+
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task DeactivateAsync(int id, int userId, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        // ExecuteDelete/ExecuteUpdate SaveChanges transaction'ına girmez; atomiklik açık transaction ile (ADR 0029 Karar 1).
+        // Sıra önemli: hatırlatmalar aktivite hâlâ aktifken, pasife alma ile aynı koşulla seçilir.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await _context.Reminders
+            .Where(r => r.ActivityId == id && !r.IsSent && r.Activity.UserId == userId && r.Activity.IsActive)
+            .ExecuteDeleteAsync(cancellationToken);
+        await _context.Activities
+            .Where(a => a.Id == id && a.UserId == userId && a.IsActive)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(a => a.IsActive, false)
+                .SetProperty(a => a.UpdatedAt, now), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task AddSeriesAsync(ActivitySeries series, IReadOnlyList<Activity> activities, CancellationToken cancellationToken = default)
@@ -91,12 +129,20 @@ public class ActivityRepository : IActivityRepository
         return _context.ActivitySeries.AnyAsync(s => s.Id == seriesId, cancellationToken);
     }
 
-    public Task<int> DeactivateSeriesFromAsync(int seriesId, int userId, DateTimeOffset fromUtc, DateTimeOffset now, CancellationToken cancellationToken = default)
+    public async Task<int> DeactivateSeriesFromAsync(int seriesId, int userId, DateTimeOffset fromUtc, DateTimeOffset now, CancellationToken cancellationToken = default)
     {
-        return _context.Activities
+        // DeactivateAsync ile aynı desen: açık transaction, önce hatırlatmalar (oluşumlar hâlâ aktifken, aynı koşulla).
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await _context.Reminders
+            .Where(r => !r.IsSent && r.Activity.SeriesId == seriesId && r.Activity.UserId == userId
+                && r.Activity.IsActive && r.Activity.Start >= fromUtc)
+            .ExecuteDeleteAsync(cancellationToken);
+        var count = await _context.Activities
             .Where(a => a.SeriesId == seriesId && a.UserId == userId && a.IsActive && a.Start >= fromUtc)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(a => a.IsActive, false)
                 .SetProperty(a => a.UpdatedAt, now), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return count;
     }
 }

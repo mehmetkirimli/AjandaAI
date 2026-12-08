@@ -56,9 +56,9 @@ public class ReminderService
         var result = await _createValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Hatırlatma oluşturma doğrulama hatası {ActivityId} {@Errors}", dto.ActivityId, errors);
-            return ApiResponse<ReminderDetailDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<ReminderDetailDto>.ValidationFailed(errors);
         }
 
         var reminder = new Reminder
@@ -86,9 +86,9 @@ public class ReminderService
         var result = await _updateValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Hatırlatma güncelleme doğrulama hatası {ReminderId} {@Errors}", id, errors);
-            return ApiResponse<ReminderDetailDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<ReminderDetailDto>.ValidationFailed(errors);
         }
 
         reminder.ActivityId = dto.ActivityId;

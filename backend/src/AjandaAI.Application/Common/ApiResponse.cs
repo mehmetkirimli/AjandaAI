@@ -34,6 +34,13 @@ public class ApiResponse<T> : IApiResponse
     public static ApiResponse<T> Fail(string message, List<string>? errors = null) =>
         new() { Success = false, Message = message, Errors = errors ?? new(), ResultType = ResultType.ValidationError };
 
+    // 400, standart "Doğrulama hatası." mesajıyla (ADR 0010). Mesaj yalnızca burada yazılır.
+    public static ApiResponse<T> ValidationFailed(List<string> errors) => Fail(ValidationFailedMessage, errors);
+
+    public static ApiResponse<T> ValidationFailed(string error) => Fail(ValidationFailedMessage, new List<string> { error });
+
+    private const string ValidationFailedMessage = "Doğrulama hatası.";
+
     public static ApiResponse<T> NotFound(string message) =>
         new() { Success = false, Message = message, ResultType = ResultType.NotFound };
 

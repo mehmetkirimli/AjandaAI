@@ -84,9 +84,28 @@ public class ActivityServiceTests
             return Task.CompletedTask;
         }
 
-        public Task UpdateAsync(Activity activity, CancellationToken cancellationToken = default)
+        public TimeSpan? LastStartShift { get; private set; }
+
+        public DateTimeOffset? LastNow { get; private set; }
+
+        public Task UpdateAsync(Activity activity, TimeSpan startShift, DateTimeOffset now, CancellationToken cancellationToken = default)
         {
             UpdateCalls++;
+            LastStartShift = startShift;
+            LastNow = now;
+            return Task.CompletedTask;
+        }
+
+        // Pasife alma da bir yazmadır: UpdateCalls sayacı "repository'ye yazma çağrısı" anlamını korur (AUTH-42).
+        public Task DeactivateAsync(int id, int userId, DateTimeOffset now, CancellationToken cancellationToken = default)
+        {
+            UpdateCalls++;
+            var activity = _items.FirstOrDefault(a => a.Id == id && a.UserId == userId && a.IsActive);
+            if (activity is not null)
+            {
+                activity.IsActive = false;
+                activity.UpdatedAt = now;
+            }
             return Task.CompletedTask;
         }
 
@@ -469,5 +488,60 @@ public class ActivityServiceTests
     public async Task DeleteAsync_Missing_ReturnsNotFound()
     {
         Assert.Equal(ResultType.NotFound, (await CreateService().DeleteAsync(99)).ResultType);
+    }
+
+    // REMSYNC-10/11 (servis düzeyi): repository'ye giden kaydırma = yeniStart − eskiStart, "şimdi" TimeProvider'dan.
+    // Veritabanındaki kaydırmanın kendisi entegrasyon testindedir (ActivityReminderSyncTests).
+    [Fact]
+    public async Task REMSYNC_10_UpdateAsync_StartChanged_PassesShiftAndNowToRepository()
+    {
+        var repository = CreateRepository();
+
+        var result = await CreateService(repository).UpdateAsync(2, ValidUpdate()); // 2'nin Start'ı BaseTime + 1 gün
+
+        Assert.True(result.Success);
+        Assert.Equal(TimeSpan.FromDays(-1), repository.LastStartShift);
+        Assert.Equal(BaseTime, repository.LastNow);
+    }
+
+    // REMSYNC-14 (servis düzeyi): Start aynıysa kaydırma sıfırdır; repository hatırlatmalara dokunmaz.
+    [Fact]
+    public async Task REMSYNC_14_UpdateAsync_StartUnchanged_PassesZeroShift()
+    {
+        var repository = CreateRepository();
+
+        var result = await CreateService(repository).UpdateAsync(1, ValidUpdate()); // 1'in Start'ı zaten BaseTime
+
+        Assert.True(result.Success);
+        Assert.Equal(TimeSpan.Zero, repository.LastStartShift);
+    }
+
+    // REMSYNC-15 (servis düzeyi): doğrulama hatasında repository'ye hiç yazılmaz.
+    [Fact]
+    public async Task REMSYNC_15_UpdateAsync_ValidationFails_DoesNotWrite()
+    {
+        var repository = CreateRepository();
+        var dto = ValidUpdate() with { Title = "" };
+
+        var result = await CreateService(repository).UpdateAsync(2, dto);
+
+        Assert.Equal(ResultType.ValidationError, result.ResultType);
+        Assert.Equal(0, repository.UpdateCalls);
+        Assert.Null(repository.LastStartShift);
+    }
+
+    // REMSYNC-04 (servis düzeyi): zaten pasif aktiviteye DELETE 200 döner ve repository'ye yazmaz.
+    [Fact]
+    public async Task REMSYNC_04_DeleteAsync_AlreadyInactive_ReturnsOk_WithoutWrite()
+    {
+        var repository = CreateRepository();
+        var service = CreateService(repository);
+        await service.DeleteAsync(1);
+        Assert.Equal(1, repository.UpdateCalls);
+
+        var again = await service.DeleteAsync(1);
+
+        Assert.True(again.Success);
+        Assert.Equal(1, repository.UpdateCalls);
     }
 }

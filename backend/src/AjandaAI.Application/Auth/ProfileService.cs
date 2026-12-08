@@ -68,9 +68,9 @@ public class ProfileService
         var result = await _updateValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Profil güncelleme doğrulama hatası {UserId} {@Errors}", user.Id, errors);
-            return ApiResponse<MeDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<MeDto>.ValidationFailed(errors);
         }
 
         user.DisplayName = dto.DisplayName.Trim();
@@ -91,7 +91,7 @@ public class ProfileService
         if (_passwords.Verify(user.PasswordHash, dto.CurrentPassword ?? string.Empty) == PasswordVerifyResult.Failed)
         {
             _logger.LogWarning("Şifre değiştirme reddedildi: mevcut şifre hatalı {UserId}", user.Id);
-            return ApiResponse<bool>.Fail("Doğrulama hatası.", [WrongCurrentPasswordMessage]);
+            return ApiResponse<bool>.ValidationFailed(WrongCurrentPasswordMessage);
         }
 
         // Yeni şifre, kullanıcının kendi e-posta ve adıyla kayıt kurallarından geçer; yalnızca şifre hataları alınır.
@@ -107,7 +107,7 @@ public class ProfileService
         if (errors.Count > 0)
         {
             _logger.LogWarning("Şifre değiştirme doğrulama hatası {UserId} {@Errors}", user.Id, errors);
-            return ApiResponse<bool>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<bool>.ValidationFailed(errors);
         }
 
         var now = DateTimeOffset.UtcNow;

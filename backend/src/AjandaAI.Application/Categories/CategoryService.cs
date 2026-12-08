@@ -54,9 +54,9 @@ public class CategoryService
         var result = await _createValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Kategori oluşturma doğrulama hatası {@Errors}", errors);
-            return ApiResponse<CategoryListDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<CategoryListDto>.ValidationFailed(errors);
         }
 
         var category = new Category
@@ -83,9 +83,9 @@ public class CategoryService
         var result = await _updateValidator.ValidateAsync(context, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Kategori güncelleme doğrulama hatası {CategoryId} {@Errors}", id, errors);
-            return ApiResponse<CategoryListDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<CategoryListDto>.ValidationFailed(errors);
         }
 
         category.Name = dto.Name.Trim();

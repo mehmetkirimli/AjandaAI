@@ -67,7 +67,7 @@ public class AdminUserService
     {
         var result = await _createValidator.ValidateAsync(
             new RegisterDto(dto.Email, dto.DisplayName, dto.TimeZoneId, dto.Password), cancellationToken);
-        var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+        var errors = result.ErrorMessages();
         if (!IsValidRole(dto.Role))
             errors.Add(RoleMessage);
         if (result.IsValid && await _users.EmailExistsAsync(dto.Email, null, cancellationToken))
@@ -76,7 +76,7 @@ public class AdminUserService
         {
             _logger.LogWarning("Admin kullanıcı oluşturma doğrulama hatası {AdminId} {Email} {@Errors}",
                 _currentUser.UserId, MaskingHelper.MaskEmail(dto.Email), errors);
-            return ApiResponse<AdminUserDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<AdminUserDto>.ValidationFailed(errors);
         }
 
         var now = DateTimeOffset.UtcNow;
@@ -113,14 +113,14 @@ public class AdminUserService
         var context = new ValidationContext<UserUpdateDto>(new UserUpdateDto(dto.Email, dto.DisplayName, dto.TimeZoneId));
         context.RootContextData[UserUpdateDtoValidator.IdKey] = id;
         var result = await _updateValidator.ValidateAsync(context, cancellationToken);
-        var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+        var errors = result.ErrorMessages();
         if (!IsValidRole(dto.Role))
             errors.Add(RoleMessage);
         if (errors.Count > 0)
         {
             _logger.LogWarning("Admin kullanıcı güncelleme doğrulama hatası {AdminId} {UserId} {@Errors}",
                 _currentUser.UserId, id, errors);
-            return ApiResponse<AdminUserDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<AdminUserDto>.ValidationFailed(errors);
         }
 
         var newRole = dto.Role!.Value;

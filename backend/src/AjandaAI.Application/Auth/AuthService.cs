@@ -49,9 +49,9 @@ public class AuthService
         var validation = await _registerValidator.ValidateAsync(dto, cancellationToken);
         if (!validation.IsValid)
         {
-            var errors = validation.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = validation.ErrorMessages();
             _logger.LogWarning("Kayıt doğrulama hatası {Email} {@Errors}", MaskingHelper.MaskEmail(dto.Email), errors);
-            return ApiResponse<object>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<object>.ValidationFailed(errors);
         }
 
         // Hash, e-posta kayıtlı olsun olmasın HER yolda hesaplanır: yanıt süresi hesap varlığını sızdırmasın.

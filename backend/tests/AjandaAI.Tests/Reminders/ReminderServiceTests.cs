@@ -115,7 +115,9 @@ public class ReminderServiceTests
 
         public Task AddAsync(Activity activity, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-        public Task UpdateAsync(Activity activity, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task UpdateAsync(Activity activity, TimeSpan startShift, DateTimeOffset now, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task DeactivateAsync(int id, int userId, DateTimeOffset now, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
         public Task AddSeriesAsync(ActivitySeries series, IReadOnlyList<Activity> activities, CancellationToken cancellationToken = default) => Task.CompletedTask;
 

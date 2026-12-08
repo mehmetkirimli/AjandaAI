@@ -392,6 +392,27 @@ public class ActivitiesEndpointTests : AuthTestBase, IClassFixture<AuthApiFactor
         Assert.Contains("Başlangıç tarihi bitişten sonra olamaz.", await response.Content.ReadAsStringAsync());
     }
 
+    // SOFTDEL-01: pasif (silinmiş) aktivite PUT ile güncellenemez; 404, kayıt değişmez, yetkisiz erişim logu yok.
+    [Fact]
+    public async Task SOFTDEL_01_Put_on_deactivated_activity_returns_404_and_changes_nothing()
+    {
+        var user = await NewUserAsync();
+        var id = await CreateActivityForAsync(user, title: "Silinecek aktivite");
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Delete, $"/api/activities/{id}", user.Token)).StatusCode);
+        var before = await ReadDataAsync(await SendAsync(HttpMethod.Get, $"/api/activities/{id}", user.Token));
+
+        var put = await SendAsync(HttpMethod.Put, $"/api/activities/{id}", user.Token,
+            ActivityBody(start: before.GetProperty("start").GetDateTimeOffset().AddHours(1), title: "Yeni başlık"));
+
+        Assert.Equal(HttpStatusCode.NotFound, put.StatusCode);
+        var after = await ReadDataAsync(await SendAsync(HttpMethod.Get, $"/api/activities/{id}", user.Token));
+        Assert.Equal("Silinecek aktivite", after.GetProperty("title").GetString());
+        Assert.Equal(before.GetProperty("start").GetDateTimeOffset(), after.GetProperty("start").GetDateTimeOffset());
+        Assert.Equal(before.GetProperty("updatedAt").GetDateTimeOffset(), after.GetProperty("updatedAt").GetDateTimeOffset());
+        Assert.False(after.GetProperty("isActive").GetBoolean());
+        Assert.Empty(UnauthorizedLogsFor(id));
+    }
+
     [Fact]
     public async Task GetAll_PageSize500_IsClampedTo100()
     {

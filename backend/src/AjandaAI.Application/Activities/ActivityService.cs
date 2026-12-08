@@ -3,7 +3,8 @@
 // Entity'leri DTO'ya çevirir; enum alanları string olarak döner.
 // Sahip her zaman ICurrentUser'dır; sahiplik koşulu repository sorgusundadır (ADR 0018), serviste ayrı if yoktur.
 // Başkasının kaydı "yok" ile aynı 404'tür; yalnızca bu hata yolunda ExistsAsync ile yetkisiz deneme loglanır.
-// Liste yalnızca kullanıcının aktiflerini filtreli ve sayfalı döner; Delete gerçek silme yapmaz, IsActive = false yapar.
+// Liste yalnızca kullanıcının aktiflerini döner; Delete IsActive = false yapar. Pasife alma ve Start değişiminde hatırlatma
+// senkronu (ADR 0029) repository'de, aktivite yazımıyla aynı işlemdedir; IReminderRepository kullanılmaz.
 // Geçmiş tarih kuralı (PastStartRule, ADR 0024 §2b) burada uygulanır; "şimdi" TimeProvider'dan gelir.
 
 using AjandaAI.Application.Activities.Dtos;
@@ -54,8 +55,8 @@ public class ActivityService
         var result = await _filterValidator.ValidateAsync(filter, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
-            return ApiResponse<PagedResult<ActivityListDto>>.Fail("Doğrulama hatası.", errors);
+            var errors = result.ErrorMessages();
+            return ApiResponse<PagedResult<ActivityListDto>>.ValidationFailed(errors);
         }
 
         var page = await _repository.GetPagedAsync(filter, _currentUser.UserId, cancellationToken);
@@ -76,15 +77,15 @@ public class ActivityService
         var result = await _createValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Aktivite oluşturma doğrulama hatası {UserId} {@Errors}", userId, errors);
-            return ApiResponse<ActivityDetailDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<ActivityDetailDto>.ValidationFailed(errors);
         }
 
         if (!await IsStartAllowedAsync(userId, dto.Start, cancellationToken))
         {
             _logger.LogWarning("Aktivite oluşturma doğrulama hatası {UserId} {@Errors}", userId, new[] { PastStartRule.Message });
-            return ApiResponse<ActivityDetailDto>.Fail("Doğrulama hatası.", new List<string> { PastStartRule.Message });
+            return ApiResponse<ActivityDetailDto>.ValidationFailed(PastStartRule.Message);
         }
 
         var now = _time.GetUtcNow();
@@ -155,7 +156,7 @@ public class ActivityService
         var userId = _currentUser.UserId;
         if (from is null)
         {
-            return ApiResponse<SeriesDeactivatedDto>.Fail("Doğrulama hatası.", new List<string> { "from tarihi zorunludur." });
+            return ApiResponse<SeriesDeactivatedDto>.ValidationFailed("from tarihi zorunludur.");
         }
 
         var series = await _repository.GetSeriesForUserAsync(seriesId, userId, cancellationToken);
@@ -185,7 +186,7 @@ public class ActivityService
     {
         var result = await _createValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
-            return result.Errors.Select(e => e.ErrorMessage).ToList();
+            return result.ErrorMessages();
         return await IsStartAllowedAsync(_currentUser.UserId, dto.Start, cancellationToken)
             ? new List<string>()
             : new List<string> { PastStartRule.Message };
@@ -204,7 +205,7 @@ public class ActivityService
 
         var result = await _seriesValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
-            return new SeriesCheck(result.Errors.Select(e => e.ErrorMessage).ToList(), TimeZoneInfo.Utc, 0, empty);
+            return new SeriesCheck(result.ErrorMessages(), TimeZoneInfo.Utc, 0, empty);
 
         var zone = await GetUserZoneAsync(_currentUser.UserId, cancellationToken);
         if (!PastStartRule.IsAllowed(dto.Start, _time.GetUtcNow(), zone))
@@ -230,7 +231,7 @@ public class ActivityService
     private ApiResponse<ActivitySeriesCreatedDto> SeriesFail(int userId, List<string> errors)
     {
         _logger.LogWarning("Aktivite serisi oluşturma doğrulama hatası {UserId} {@Errors}", userId, errors);
-        return ApiResponse<ActivitySeriesCreatedDto>.Fail("Doğrulama hatası.", errors);
+        return ApiResponse<ActivitySeriesCreatedDto>.ValidationFailed(errors);
     }
 
     private async Task<TimeZoneInfo> GetUserZoneAsync(int userId, CancellationToken cancellationToken)
@@ -246,8 +247,9 @@ public class ActivityService
 
     public async Task<ApiResponse<ActivityDetailDto>> UpdateAsync(int id, ActivityUpdateDto dto, CancellationToken cancellationToken = default)
     {
+        // Pasif (silinmiş) aktivite güncellenemez: dışarıya "yok" ile aynı 404 (ADR 0006, SOFTDEL-01).
         var activity = await FindOwnedAsync(id, cancellationToken);
-        if (activity is null)
+        if (activity is null || !activity.IsActive)
         {
             return ApiResponse<ActivityDetailDto>.NotFound(NotFoundMessage(id));
         }
@@ -255,23 +257,26 @@ public class ActivityService
         var result = await _updateValidator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Aktivite güncelleme doğrulama hatası {ActivityId} {@Errors}", id, errors);
-            return ApiResponse<ActivityDetailDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<ActivityDetailDto>.ValidationFailed(errors);
         }
 
         // Kural yalnızca başlangıç değişiyorsa uygulanır: eski aktivitenin puanı/notu düzenlenebilir (PAST-03).
         if (dto.Start != activity.Start && !await IsStartAllowedAsync(_currentUser.UserId, dto.Start, cancellationToken))
         {
             _logger.LogWarning("Aktivite güncelleme doğrulama hatası {ActivityId} {@Errors}", id, new[] { PastStartRule.Message });
-            return ApiResponse<ActivityDetailDto>.Fail("Doğrulama hatası.", new List<string> { PastStartRule.Message });
+            return ApiResponse<ActivityDetailDto>.ValidationFailed(PastStartRule.Message);
         }
 
+        // ADR 0029 Karar 2: Start değiştiyse gönderilmemiş hatırlatmalar aradaki fark kadar kayar (sıfırsa dokunulmaz).
+        var startShift = dto.Start - activity.Start;
         Apply(activity, dto.CategoryId, dto.Title, dto.Description, dto.Status, dto.Priority, dto.EnergyLevel,
             dto.Start, dto.End, dto.IsAllDay, dto.Location, dto.IsFlexible, dto.EstimatedBudget, dto.Rating, dto.WouldRepeat);
-        activity.UpdatedAt = _time.GetUtcNow();
+        var now = _time.GetUtcNow();
+        activity.UpdatedAt = now;
 
-        await _repository.UpdateAsync(activity, cancellationToken);
+        await _repository.UpdateAsync(activity, startShift, now, cancellationToken);
         _logger.LogInformation("Aktivite güncellendi {ActivityId} {Title}", id, activity.Title);
         return ApiResponse<ActivityDetailDto>.Ok(ToDetailDto(activity), "Aktivite güncellendi.");
     }
@@ -284,11 +289,10 @@ public class ActivityService
             return ApiResponse<bool>.NotFound(NotFoundMessage(id));
         }
 
+        // Zaten pasifse yazma yok (mevcut davranış, REMSYNC-04); gönderilmemiş hatırlatmalar pasife almayla birlikte silinir (ADR 0029).
         if (activity.IsActive)
         {
-            activity.IsActive = false;
-            activity.UpdatedAt = _time.GetUtcNow();
-            await _repository.UpdateAsync(activity, cancellationToken);
+            await _repository.DeactivateAsync(id, _currentUser.UserId, _time.GetUtcNow(), cancellationToken);
             _logger.LogInformation("Aktivite pasife alındı {ActivityId}", id);
         }
         return ApiResponse<bool>.Ok(true, "Aktivite silindi.");

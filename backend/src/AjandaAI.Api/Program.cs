@@ -195,7 +195,7 @@ builder.Services.AddControllers(options =>
                     .Select(kv => ToFieldMessage(kv.Key, context.ActionDescriptor.Parameters.Select(p => p.Name)))
                     .Distinct()
                     .ToList();
-            return new BadRequestObjectResult(ApiResponse<object>.Fail("Doğrulama hatası.", errors));
+            return new BadRequestObjectResult(ApiResponse<object>.ValidationFailed(errors));
         });
 // OpenAPI dokümanını .NET'in yerleşik üreticisi oluşturur, Scalar gösterir (ADR 0027).
 // Bearer şeması: Scalar'da login'den alınan access token girilip korumalı uçlar denenir.

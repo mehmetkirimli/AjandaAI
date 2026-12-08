@@ -1,5 +1,6 @@
 // IAdminRepository'nin EF Core implementasyonu. Sorgular sahiplik koşulsuzdur (yalnızca admin uçları).
 // Aktivite/hatırlatma sorguları Select ile üstveri DTO'suna projekte edilir; içerik kolonları SQL'e girmez.
+// Aktivite moderasyonu (pasife alma) gönderilmemiş hatırlatmaları aynı transaction'da siler (ADR 0029).
 
 using AjandaAI.Application.Admin;
 using AjandaAI.Application.Admin.Dtos;
@@ -91,9 +92,16 @@ public class AdminRepository : IAdminRepository
         if (!await _context.Activities.AnyAsync(a => a.Id == id, cancellationToken))
             return false;
 
+        // ADR 0029 Karar 1: gönderilmemiş hatırlatmalar pasife almayla aynı transaction'da silinir; gönderilmişler kalır.
+        // Sıra önemli: hatırlatmalar aktivite hâlâ aktifken, pasife alma ile aynı koşulla seçilir.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+        await _context.Reminders
+            .Where(r => r.ActivityId == id && !r.IsSent && r.Activity.IsActive)
+            .ExecuteDeleteAsync(cancellationToken);
         await _context.Activities
             .Where(a => a.Id == id && a.IsActive)
             .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsActive, false).SetProperty(a => a.UpdatedAt, now), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return true;
     }
 }

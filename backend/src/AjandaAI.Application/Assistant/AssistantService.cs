@@ -51,8 +51,7 @@ public class AssistantService
 
         var validation = await _validator.ValidateAsync(request, cancellationToken);
         if (!validation.IsValid)
-            return ApiResponse<AssistantChatResponseDto>.Fail("Doğrulama hatası.",
-                validation.Errors.Select(e => e.ErrorMessage).ToList());
+            return ApiResponse<AssistantChatResponseDto>.ValidationFailed(validation.ErrorMessages());
 
         var userId = _currentUser.UserId;
         var turn = new AssistantTurn();

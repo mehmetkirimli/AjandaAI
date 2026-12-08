@@ -63,9 +63,9 @@ public class PersonalAccessTokenService
         var result = await _validator.ValidateAsync(dto, cancellationToken);
         if (!result.IsValid)
         {
-            var errors = result.Errors.Select(e => e.ErrorMessage).ToList();
+            var errors = result.ErrorMessages();
             _logger.LogWarning("Erişim anahtarı doğrulama hatası {UserId} {@Errors}", userId, errors);
-            return ApiResponse<PersonalAccessTokenCreatedDto>.Fail("Doğrulama hatası.", errors);
+            return ApiResponse<PersonalAccessTokenCreatedDto>.ValidationFailed(errors);
         }
 
         var now = DateTimeOffset.UtcNow;
