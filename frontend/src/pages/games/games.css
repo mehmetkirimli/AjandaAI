@@ -1,0 +1,410 @@
+/* Oyunlar (Eskiz Defter teması). Renkler temanın solgun kategori tonlarının koyulaştırılmışıdır:
+   dolu karelerde beyaz harf ≥ 3:1 (büyük, kalın metin). Renk tek ipucu değildir: "yanlış yer" kesikli çerçeveli,
+   ekran okuyucu her kareyi etiketiyle duyar. */
+.game-wrap,
+.games-grid {
+  --g-green: #557f50;
+  --g-orange: #a8742f;
+  --g-gray: #7a7974;
+  --g-x: #3d6b6b;
+  --g-o: #a0583a;
+  --g-ok: #3f6b3a;
+  --g-info: #3d6b6b;
+}
+
+/* ---------- Menü ---------- */
+
+.games-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 22px;
+  max-width: 900px;
+}
+
+.game-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 20px 20px 22px;
+  text-decoration: none;
+  color: var(--graphite);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.game-card:hover {
+  color: var(--graphite);
+  transform: translate(-1px, -1px);
+  box-shadow: var(--sketch-shadow-lg);
+}
+
+.game-card-name {
+  font-family: var(--font-hand);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.1;
+  margin-top: 4px;
+}
+
+.game-card-desc {
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+/* ---------- Ortak oyun düzeni ---------- */
+
+.game-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.game-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.game-sub {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.game-msg {
+  margin: 0;
+  min-height: calc(var(--lines, 2) * 1.45em);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: center;
+  white-space: pre-line;
+  color: var(--graphite);
+}
+
+.game-msg[data-tone='ok'] {
+  color: var(--g-ok);
+}
+
+.game-msg[data-tone='warn'] {
+  color: var(--danger);
+}
+
+.game-msg[data-tone='info'] {
+  color: var(--g-info);
+}
+
+.game-msg[data-tone='muted'] {
+  color: var(--muted);
+}
+
+.game-score {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.game-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---------- Ekran klavyesi ---------- */
+
+.osk {
+  width: 100%;
+  max-width: 540px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  user-select: none;
+}
+
+.osk-row {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+
+.osk-key {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 40px;
+  height: 48px;
+  padding: 0;
+  border: 1.3px solid var(--graphite-2);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--graphite);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  transition: background 120ms ease;
+}
+
+.osk-key:hover {
+  background: var(--paper-strip);
+}
+
+.osk-key:active {
+  transform: translateY(1px);
+}
+
+.osk-key[data-wide] {
+  flex-grow: 1.6;
+  max-width: 66px;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.osk-key[data-color] {
+  color: #fff;
+}
+
+.osk-key[data-color='green'] {
+  background: var(--g-green);
+  border-color: var(--g-green);
+}
+
+.osk-key[data-color='orange'] {
+  background: var(--g-orange);
+  border: 1.6px dashed var(--graphite);
+}
+
+.osk-key[data-color='gray'] {
+  background: var(--g-gray);
+  border-color: var(--g-gray);
+}
+
+/* ---------- Kelime Avı ---------- */
+
+.wordle-board {
+  container-type: inline-size;
+  width: min(100%, calc(var(--n) * var(--size) + (var(--n) - 1) * 6px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0;
+}
+
+.wordle-row {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wordle-tile {
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.6px solid var(--dash);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--graphite);
+  font-weight: 700;
+  /* Kare genişliğine göre (Python: size * 0.38). */
+  font-size: calc((100cqi - (var(--n) - 1) * 6px) / var(--n) * 0.42);
+  line-height: 1;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.wordle-tile[data-typed] {
+  border-color: var(--graphite);
+}
+
+.wordle-tile[data-color] {
+  color: #fff;
+  animation: tile-flip 220ms ease both;
+}
+
+.wordle-tile[data-color='green'] {
+  background: var(--g-green);
+  border-color: var(--g-green);
+}
+
+.wordle-tile[data-color='orange'] {
+  background: var(--g-orange);
+  border: 2px dashed var(--graphite);
+}
+
+.wordle-tile[data-color='gray'] {
+  background: var(--g-gray);
+  border-color: var(--g-gray);
+}
+
+@keyframes tile-flip {
+  from {
+    transform: scaleY(0.6);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* ---------- XOX ---------- */
+
+.xox-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+.xox-row {
+  display: flex;
+  gap: 6px;
+}
+
+.xox-cell {
+  width: min(96px, 26vw);
+  aspect-ratio: 1;
+  padding: 0;
+  border: var(--pen);
+  border-radius: var(--radius-sketch);
+  background: var(--paper);
+  box-shadow: var(--sketch-shadow);
+  font-family: var(--font-hand);
+  font-size: min(52px, 14vw);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--graphite);
+  touch-action: manipulation;
+}
+
+.xox-cell:hover:not([aria-disabled='true']) {
+  background: var(--paper-strip);
+}
+
+.xox-cell[aria-disabled='true'] {
+  cursor: default;
+}
+
+.xox-cell[data-mark='X'] {
+  color: var(--g-x);
+}
+
+.xox-cell[data-mark='O'] {
+  color: var(--g-o);
+}
+
+.xox-cell[data-win] {
+  background: var(--g-green);
+  border-color: var(--g-green);
+  color: #fff;
+}
+
+/* ---------- Kelime Zinciri ---------- */
+
+.chain-goal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.chain-word {
+  display: flex;
+  gap: 4px;
+}
+
+.chain-tile {
+  --s: 42px;
+  width: var(--s);
+  height: var(--s);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.6px solid var(--graphite-2);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--graphite);
+  font-weight: 700;
+  font-size: calc(var(--s) * 0.42);
+}
+
+.chain-word[data-size='md'] .chain-tile {
+  --s: 52px;
+}
+
+.chain-tile[data-variant='target'] {
+  background: var(--g-green);
+  border-color: var(--g-green);
+  color: #fff;
+}
+
+.chain-tile[data-variant='typed'] {
+  border: 1.8px dashed var(--graphite);
+}
+
+.chain-tile[data-changed] {
+  background: var(--g-orange);
+  border-color: var(--g-orange);
+  color: #fff;
+}
+
+.chain-path {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: center;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--graphite-2);
+}
+
+.chain-label {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+@media (max-width: 767.98px) {
+  .game-card {
+    padding: 16px;
+  }
+  .osk {
+    gap: 5px;
+  }
+  .osk-row {
+    gap: 3px;
+  }
+  .osk-key {
+    height: 46px;
+    font-size: 14px;
+  }
+  /* 390 px: başlangıç ➜ hedef satırı tek satıra sığsın (2 × 4 kare + ok). */
+  .chain-tile {
+    --s: 34px;
+  }
+  .chain-word[data-size='md'] .chain-tile {
+    --s: 46px;
+  }
+}

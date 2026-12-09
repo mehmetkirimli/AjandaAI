@@ -199,3 +199,13 @@ REMSYNC-16
 REMSYNC-17
 # ADR 0006 - pasif aktivite güncellenemez
 SOFTDEL-01
+# Audit attribute + filter (AuditActionFilterTests)
+AUDIT-01
+AUDIT-02
+AUDIT-03
+AUDIT-04
+# Audit middleware karşılaştırması (AuditMiddlewareTests)
+AUDITMW-01
+AUDITMW-02
+AUDITMW-03
+AUDITMW-04

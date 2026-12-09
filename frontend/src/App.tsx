@@ -18,6 +18,15 @@ import { VerifyEmailPage } from './pages/VerifyEmailPage'
 
 // FullCalendar ağır olduğu için takvim sayfası ilk açılışta yüklenmez.
 const CalendarPage = lazy(() => import('./pages/CalendarPage'))
+// Oyunlar ayrı paket: yalnızca açılınca yüklenir.
+const GamesPage = lazy(() => import('./pages/games/GamesPage'))
+const GamePage = lazy(() => import('./pages/games/GamePage'))
+
+const pageFallback = (
+  <Center h="50vh">
+    <Loader />
+  </Center>
+)
 
 export default function App() {
   return (
@@ -47,6 +56,22 @@ export default function App() {
             }
           />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route
+            path="/oyunlar"
+            element={
+              <Suspense fallback={pageFallback}>
+                <GamesPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/oyunlar/:slug"
+            element={
+              <Suspense fallback={pageFallback}>
+                <GamePage />
+              </Suspense>
+            }
+          />
           <Route element={<AdminRoute />}>
             <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
             <Route path="/admin/users" element={<AdminUsersPage />} />

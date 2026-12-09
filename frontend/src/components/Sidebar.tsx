@@ -3,6 +3,7 @@ import { spotlight } from '@mantine/spotlight'
 import {
   IconCalendar,
   IconCheck,
+  IconDeviceGamepad2,
   IconLayoutDashboard,
   IconLogout,
   IconPlug,
@@ -127,6 +128,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </NavItem>
       <NavItem to="/calendar" icon={<IconCalendar {...ICON} />} onNavigate={onNavigate}>
         Takvim
+      </NavItem>
+      <NavItem to="/oyunlar" icon={<IconDeviceGamepad2 {...ICON} />} onNavigate={onNavigate}>
+        Oyunlar
       </NavItem>
       <button
         type="button"

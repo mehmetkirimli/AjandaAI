@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using AjandaAI.Api.Assistant;
+using AjandaAI.Api.Auditing;
 using AjandaAI.Api.Auth;
 using AjandaAI.Api.Filters;
 using AjandaAI.Api.Logging;
@@ -176,8 +177,13 @@ builder.Services.AddRateLimiter(options =>
     };
 });
 
+// AuditActionFilter global'dir ama yalnızca [AuditAction] etiketli action'larda log yazar. Add<T>() filter'ı her istekte
+// DI ile oluşturur (constructor'a ILogger gelir); attribute'un kendisi servis alamadığı için davranış filter'dadır.
 builder.Services.AddControllers(options =>
-        options.Filters.Add<ApiResponseFilter>())
+    {
+        options.Filters.Add<ApiResponseFilter>();
+        options.Filters.Add<AuditActionFilter>();
+    })
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()))
     .ConfigureApiBehaviorOptions(options =>
@@ -286,6 +292,10 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+
+// KARŞILAŞTIRMA (C): AuditActionFilter'ın middleware karşılığı. ExceptionHandlingMiddleware'in İÇİNDE durur
+// (ondan sonra eklendi), kimlik doğrulamadan sonra çalışır. Hangisinin kalacağına karşılaştırma sonunda karar verilir.
+app.UseMiddleware<AuditMiddleware>();
 
 app.MapControllers();
 // /health ve /alive (yalnızca Development; Aspire API'nin hazır olduğunu buradan anlar).
